@@ -32,8 +32,8 @@ check
 
 
 cd /home/pi/NTO_2027/files
-echo "[4] cp -r lep_model isol_black isol_brown isol_red /home/pi/clover2-dev/src/clover2-sim/clover2_gz_sim/models"
-cp -r lep_model isol_black isol_brown isol_red /home/pi/clover2-dev/src/clover2-sim/clover2_gz_sim/models
+echo "[4] cp -r lep_model isol_black isol_brown isol_red wire /home/pi/clover2-dev/src/clover2-sim/clover2_gz_sim/models"
+cp -r lep_model isol_black isol_brown isol_red wire /home/pi/clover2-dev/src/clover2-sim/clover2_gz_sim/models
 check
 
 

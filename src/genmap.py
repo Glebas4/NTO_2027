@@ -154,9 +154,151 @@ def is_ros_node_running(node_name: str) -> bool:
 
 
 
-def gen_leps(client, node) -> list:
-    cords = gen_lep_cords()
-    rots = gen_rots(cords)
+def spawn_sdf(length: float, x: float, y: float, z: float, yaw: float, i):
+    req = SpawnEntity.Request()
+    req.entity_factory.name = f'wire_{i+1}'
+    req.entity_factory.sdf = f"""
+    <?xml version="1.0" encoding="UTF-8"?>
+    <sdf version="1.9">
+    <model name="wire">
+        <static>true</static>
+        <link name="link">
+        <visual name="visual">
+            <pose>0 0 0 0 0 0</pose>
+            <geometry>
+            <mesh>
+                <uri>model://wire/wire.glb</uri>
+                <scale>{length} 1 1</scale>
+            </mesh>
+            </geometry>
+        </visual>
+        </link>
+    </model>
+    </sdf>"""
+
+    req.entity_factory.pose.position.x = x
+    req.entity_factory.pose.position.y = y
+    req.entity_factory.pose.position.z = z
+    req.entity_factory.pose.orientation.z = float(math.sin(yaw / 2.0))
+    req.entity_factory.pose.orientation.w = float(math.cos(yaw / 2.0))
+
+    return req
+
+
+
+
+def gen_wires(client, node, isol_cords) -> None:
+    #name = 'fff'
+    #duals = gen_duals()
+
+    l1 = get_dist((isol_cords[0][:2], isol_cords[4][:2]))
+    l2 = get_dist((isol_cords[0][:2], isol_cords[6][:2]))
+
+    x1, y1 = isol_cords[0][:2]
+
+    if l1 < l2:
+        x2, y2 = isol_cords[4][:2]
+    else:
+        x2, y2 = isol_cords[6][:2]
+
+
+    dx = x1 - x2
+    dy = y1 - y2
+
+    length = math.hypot(dx, dy)
+    yaw = math.atan2(dy, dx) + 3.1415
+
+    for i in range(4):
+        x, y, z = isol_cords[i]
+        z -= 0.14
+        req = spawn_sdf(length, x, y, z, yaw, i)
+        client.call_async(req)
+        future = client.call_async(req)
+        rclpy.spin_until_future_complete(node, future)
+        print(f'Результат спавна проводульки {i+1}:', future.result().success)
+
+    x1, y1 = isol_cords[6][:2]
+    x2, y2 = isol_cords[4][:2]
+    x3, y3 = isol_cords[8][:2]
+    x4, y4 = isol_cords[10][:2]
+
+    ls = [
+    [get_dist([[x1, y1], [x4, y4]]), [1, 4]],
+    [get_dist([[x1, y1], [x3, y3]]), [1, 3]],
+    [get_dist([[x2, y2], [x4, y4]]), [2, 4]],
+    [get_dist([[x2, y2], [x3, y3]]), [2, 3]] 
+    ]
+
+    cords = [
+        [x1, y1],
+        [x2, y2],
+        [x3, y3],
+        [x4, y4]
+    ]
+
+    mini = ls[0][0]
+    para1 = ls[0]
+    for l in ls:
+        if l[0] < mini:
+            mini = l[0]
+            para1 = l
+
+    sp = [1, 2, 3, 4]
+    inds = []
+    for i in range(len(sp)):
+        if not sp[i] in para1[1]:
+            inds.append(sp[i])
+
+    para2 = [get_dist([cords[inds[0]-1], cords[inds[1]-1]]), inds]
+
+    x, y = cords[para1[1][0] - 1]
+    x2, y2 = cords[para1[1][1] - 1]
+
+    dx = x - x2
+    dy = y - y2
+
+    length = math.hypot(dx, dy)
+    yaw = math.atan2(dy, dx) + 3.1415
+
+    req = spawn_sdf(length, x, y, 1.04, yaw, 4)
+    client.call_async(req)
+    future = client.call_async(req)
+    rclpy.spin_until_future_complete(node, future)
+    print(f'Результат спавна проводульки 5:', future.result().success)
+
+    req = spawn_sdf(length, x, y, 0.74, yaw, 5)
+    client.call_async(req)
+    future = client.call_async(req)
+    rclpy.spin_until_future_complete(node, future)
+    print(f'Результат спавна проводульки 6:', future.result().success)
+    
+
+    x, y = cords[para2[1][0] - 1]
+    x2, y2 = cords[para2[1][1] - 1]
+
+    dx = x - x2
+    dy = y - y2
+
+    length = math.hypot(dx, dy)
+    yaw = math.atan2(dy, dx) + 3.1415
+
+    req = spawn_sdf(length, x, y, 1.04, yaw, 6)
+    client.call_async(req)
+    future = client.call_async(req)
+    rclpy.spin_until_future_complete(node, future)
+    print(f'Результат спавна проводульки 7:', future.result().success)
+
+    req = spawn_sdf(length, x, y, 0.74, yaw, 7)
+    client.call_async(req)
+    future = client.call_async(req)
+    rclpy.spin_until_future_complete(node, future)
+    print(f'Результат спавна проводульки 8:', future.result().success)
+
+    
+
+
+def gen_leps(client, node, rots, cords) -> list:
+    #rots = gen_rots(cords)
     data = []
 
     for i in range(3):
@@ -184,8 +326,9 @@ def gen_leps(client, node) -> list:
     return data
 
 
-def gen_isolators(data:list, client, node) -> None:
-    cords = []
+
+def gen_isolators(client, node, data:list) -> list:
+    isol_cords = []
     for lep in data:
         x = lep[0]
         y = lep[1]
@@ -197,14 +340,16 @@ def gen_isolators(data:list, client, node) -> None:
         x2 = x - math.cos(ang)*0.6
         y2 = y - math.sin(ang)*0.6
 
-        cords.append([x1, y1, 1.18])
-        cords.append([x1, y1, 0.88])
-
-        cords.append([x2, y2, 1.18])
-        cords.append([x2, y2, 0.88])
 
 
-    for i, cord in enumerate(cords, 1):
+        isol_cords.append([x1, y1, 1.18])
+        isol_cords.append([x1, y1, 0.88])
+
+        isol_cords.append([x2, y2, 1.18])
+        isol_cords.append([x2, y2, 0.88])
+
+
+    for i, cord in enumerate(isol_cords, 1):
         req = SpawnEntity.Request()
         req.entity_factory.name = f'isol_{i}'
         color = random.choice(['red', 'black', 'brown'])
@@ -216,6 +361,8 @@ def gen_isolators(data:list, client, node) -> None:
         future = client.call_async(req)
         rclpy.spin_until_future_complete(node, future)
         print(f'Результат спавна изолятора {i}:', future.result().success)
+
+    return isol_cords
 
 
 
@@ -237,6 +384,15 @@ def remove(client, node):
         future = client.call_async(req)
         rclpy.spin_until_future_complete(node, future)
         print(f'Результат удаления изолятора {i}:', future.result().success)
+
+    for i in range(1, 9):
+        req = DeleteEntity.Request()
+        req.entity.name = f'wire_{i}'
+        req.entity.type = 2  # 2 = MODEL (тип сущности в Gazebo)
+
+        future = client.call_async(req)
+        rclpy.spin_until_future_complete(node, future)
+        print(f'Результат удаления провода {i}:', future.result().success)
 
 
 
@@ -260,8 +416,11 @@ def main():
             )
 
         client.wait_for_service()
-        data = gen_leps(client, node)
-        gen_isolators(data, client, node)
+        lep_cords = gen_lep_cords()
+        rots = gen_rots(lep_cords)
+        data = gen_leps(client, node, rots, lep_cords)
+        isol_cords = gen_isolators(client, node, data)
+        gen_wires(client, node, isol_cords)
 
 
 

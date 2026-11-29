@@ -348,11 +348,24 @@ def gen_isolators(client, node, data:list) -> list:
         isol_cords.append([x2, y2, 1.18])
         isol_cords.append([x2, y2, 0.88])
 
+    used = []
+    variki = ['red', 'black', 'brown']
 
     for i, cord in enumerate(isol_cords, 1):
         req = SpawnEntity.Request()
         req.entity_factory.name = f'isol_{i}'
-        color = random.choice(['red', 'black', 'brown'])
+        if i > 10:
+            if len(used) < 3:
+                if 'red' in used:
+                    variki.pop(0)
+                if 'black' in used:
+                    variki.pop(1)
+                if 'brown' in used:
+                    variki.pop(2)
+
+        color = random.choice(variki)
+        if not color in used:
+            used.append(color)
         req.entity_factory.sdf_filename = f'/home/pi/clover2-dev/src/clover2-sim/clover2_gz_sim/models/isol_{color}/model.sdf'
         req.entity_factory.pose.position.x = cord[0]
         req.entity_factory.pose.position.y = cord[1]

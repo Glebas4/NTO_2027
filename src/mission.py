@@ -263,6 +263,9 @@ def lep_callback(msg: Image) -> None:
         if point[0] is not None:
             is_new = True
 
+            if point[0] < 0 or point[1] < 0:
+                is_new = False
+
             for cord in found_leps:
                 if get_dist(point, cord) < 2:
                     is_new = False

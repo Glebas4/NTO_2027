@@ -228,7 +228,7 @@ def find_lep(img_bgr, cam_pitch=0.0) -> tuple:
 
 
 
-def sequence(leps_cords: list) -> list: #lep_3 -> lep_2 -> lep_1
+def sequence(leps_cords: list) -> list: #lep_1 -> lep_2 -> lep_3
     res = [None, None, None]
 
     #res[0] = leps_cords
@@ -242,13 +242,13 @@ def sequence(leps_cords: list) -> list: #lep_3 -> lep_2 -> lep_1
 
 
     if get_dist(a[:2], start[:2]) > get_dist(b[:2], start[:2]):
-        res[0] = a
+        res[2] = a
         res[1] = b
     else:
-        res[0] = b
+        res[2] = b
         res[1] = a
 
-    res[2] = start
+    res[0] = start
 
     return res
 

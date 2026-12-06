@@ -7,6 +7,7 @@ import subprocess
 import os
 import signal
 
+
 x_min = 0
 x_max = 9
 
@@ -15,6 +16,8 @@ y_max = 9
 
 map_x_cent = 4.5
 map_y_cent = 4.5
+
+
 
 
 def get_dist(cords) -> float:    # cords = [[x1, y1], [x2, y2]]
@@ -28,93 +31,53 @@ def get_dist(cords) -> float:    # cords = [[x1, y1], [x2, y2]]
 
 
 
-def gen_lep_cords() -> list:
-    global x_min, x_max, y_min, y_max
+
+def gen_leps_cords() -> list:
     cords = []
 
-    x1 = round(random.uniform(x_min, x_max), 2)
-    y1 = round(random.uniform(y_min, y_max), 2)
+    x1 = 1.0
+    y1 = 1.0
+    ang1 = round(random.uniform(-1.57, 0), 2)
 
-    cords.append((x1, y1))
+    cords.append([x1, y1, ang1])
 
-    dx = x1 - map_x_cent
-    dy = y1 - map_y_cent
+    k = random.uniform(2.5, 5)
+    x2 = x1 + k*abs(math.sin(ang1))
+    y2 = y1 + k*abs(math.cos(ang1))
+    #ang2 = ang1
 
-    if dx < 0:
-        x_min = x1 + 2
-        x_max -= 3
-
-    else:
-        x_max = x1 - 2
-        x_min += 3
-
-    if dy > 0:
-        y_max = y1 - 2
-        y_min += 3
-
-    else:
-        y_min = y1 + 2
-        y_max -= 3
-
-
-    #while len(cords) < 2:
-    x2 = round(random.uniform(x_min, x_max), 2)
-    y2 = round(random.uniform(y_min, y_max), 2)
-
-    cords.append((x2, y2))
-
-
-    if dx < 0:
-        x_min = x1 + 4
-        x_max = 8
-    else:
-        x_max = x1 - 4
-        x_min = 0
-
-    if dy > 0:
-        y_max = y1 - 4
-        y_min = 1
-    else:
-        y_min = y1 + 4
-        y_max = 8
+    cords.append([x2, y2, ang1])
 
 
     while len(cords) < 3:
-        x3 = round(random.uniform(x_min, x_max), 2)
-        y3 = round(random.uniform(y_min, y_max), 2)
+        #if ang1 
+        ang3 = round(random.uniform(ang1+1.57-0.785, ang1+1.57+0.785), 2)
+        #a = round(random.uniform(-0.785, 0.785), 2)
+        #ang3 = 3.14 - a
+        #ang3 = ang1 + ang_rand
+        #if ang3 < 1.57:
+        #    ang3 += 1.57
+        #else:
+            #ang3 = 1.57 - abs(ang_rand)
+        
+        r = random.uniform(3, 5)
+        x3 = x2 + r*abs(math.cos(ang3))
+        y3 = y2 + r*abs(math.sin(ang3))
+        #ang3 = ang2 - ang_rand 
 
-        d_1_3 = get_dist(((x3, y3), (x1, y1)))
+        #x3 = x2 + k*math.sin(ang3)
+        #y3 = y2 + k*math.cos(ang3)
 
-        if d_1_3 > 5 and d_1_3 < 10 and get_dist(((x2, y2), (x3, y3))) > 2.5:
-            cords.append((x3, y3))
+        
+        #x3 = round(random.uniform(x2, 9), 2)
+        #y3 = round(random.uniform(y2, 9), 2)
 
+        #d_1_3 = get_dist(((x3, y3), (x1, y1)))
 
+        if get_dist(((x3, y3), (x1, y1))) > 2.5 and get_dist(((x3, y3), (x1, y1))) < 10 and get_dist(((x2, y2), (x3, y3))) > 2.5 and not(x3 < 0) and not(x3 > 9) and not(y3 > 9):
+            #ang3 = round(random.choice([ang3, ang3+3.14, 2]), 2)
+            cords.append([x3, y3, None])
 
-    return cords
-
-
-
-def gen_rots(cords: list) -> list:
-    x1, y1 = cords[0]
-    x2, y2 = cords[1]
-    x3, y3 = cords[2]
-    
-    dx = x1-x2
-    dy = y1-y2
-    ang1 = math.atan((abs(dx)/abs(dy))) + math.pi/2
-
-
-    if dx > 0:
-        if dy < 0:
-            ang1 = math.pi/2 + ang1
-        else:
-            ang1 = 3*math.pi/2 - ang1
-
-    else:
-        if dy > 0:
-            ang1 = 3*math.pi/2 + ang1
-        else:
-            ang1 = math.pi/2 - ang1
 
     dx = x3 - x2
     dy = y3 - y2
@@ -133,12 +96,10 @@ def gen_rots(cords: list) -> list:
         else:
             ang3 = math.pi/2 - ang3
 
-    ang1 = random.choice([ang1, ang1 + math.pi])
-    ang2 = random.choice([ang1, ang1 + math.pi])
-    ang3 = random.choice([ang3, ang3 + math.pi])
+    cords[2][2] = ang3
 
-    return [ang1, ang2, ang3]
 
+    return cords
 
 
 
@@ -151,6 +112,7 @@ def is_ros_node_running(node_name: str) -> bool:
             return True
 
     return False
+
 
 
 
@@ -297,39 +259,34 @@ def gen_wires(client, node, isol_cords) -> None:
     
 
 
-def gen_leps(client, node, rots, cords) -> list:
-    #rots = gen_rots(cords)
-    data = []
+def gen_leps(client, node, cords) -> None:
+    for i, cord in enumerate(cords, 1):
+        x, y, yaw = cord
+        yaw = random.choice([yaw, yaw+3.14])
 
-    for i in range(3):
-        data.append((cords[i][0], cords[i][1], rots[i]))
-
-
-    for i, dat in enumerate(data, 1):
         req = SpawnEntity.Request()
         req.entity_factory.name = f'lep_{i}'
         req.entity_factory.sdf_filename = '/home/pi/clover2-dev/src/clover2-sim/clover2_gz_sim/models/lep_model/model.sdf'
-        req.entity_factory.pose.position.x = dat[0]
-        req.entity_factory.pose.position.y = dat[1]
+        req.entity_factory.pose.position.x = x
+        req.entity_factory.pose.position.y = y
         req.entity_factory.pose.position.z = 0.0
 
         req.entity_factory.pose.orientation.x = 0.0
         req.entity_factory.pose.orientation.y = 0.0
-        req.entity_factory.pose.orientation.z = math.sin(dat[2] / 2.0)
-        req.entity_factory.pose.orientation.w = math.cos(dat[2] / 2.0)
+        req.entity_factory.pose.orientation.z = math.sin(yaw / 2.0)
+        req.entity_factory.pose.orientation.w = math.cos(yaw / 2.0)
 
                     # 3. Отправляем запрос и ждём результат
         future = client.call_async(req)
         rclpy.spin_until_future_complete(node, future)
         print(f'Результат спавна ЛЭП {i}:', future.result().success)
 
-    return data
 
 
 
-def gen_isolators(client, node, data:list) -> list:
+def gen_isolators(client, node, leps_cords:list) -> list:
     isol_cords = []
-    for lep in data:
+    for lep in leps_cords:
         x = lep[0]
         y = lep[1]
         ang = lep[2]
@@ -348,24 +305,34 @@ def gen_isolators(client, node, data:list) -> list:
         isol_cords.append([x2, y2, 1.18])
         isol_cords.append([x2, y2, 0.88])
 
-    used = []
-    variki = ['red', 'black', 'brown']
+    variki = {'red'  : False, 
+              'black': False, 
+              'brown': False
+              }
 
     for i, cord in enumerate(isol_cords, 1):
+        if i > 10:
+            if not variki['red']:
+                 color = 'red'
+
+            elif not variki['black']:
+                 color = 'black'
+                 
+            elif not variki['brown']:
+                 color = 'brown'  
+                
+            else:
+                color = random.choice(list(variki.keys()))
+
+        else:
+            color = random.choice(list(variki.keys()))
+
+        if not variki[color]:
+            variki[color] = True
+
+
         req = SpawnEntity.Request()
         req.entity_factory.name = f'isol_{i}'
-        if i > 10:
-            if len(used) < 3:
-                if 'red' in used:
-                    variki.pop(0)
-                if 'black' in used:
-                    variki.pop(1)
-                if 'brown' in used:
-                    variki.pop(2)
-
-        color = random.choice(variki)
-        if not color in used:
-            used.append(color)
         req.entity_factory.sdf_filename = f'/home/pi/clover2-dev/src/clover2-sim/clover2_gz_sim/models/isol_{color}/model.sdf'
         req.entity_factory.pose.position.x = cord[0]
         req.entity_factory.pose.position.y = cord[1]
@@ -376,6 +343,7 @@ def gen_isolators(client, node, data:list) -> list:
         print(f'Результат спавна изолятора {i}:', future.result().success)
 
     return isol_cords
+
 
 
 
@@ -429,10 +397,10 @@ def main():
             )
 
         client.wait_for_service()
-        lep_cords = gen_lep_cords()
-        rots = gen_rots(lep_cords)
-        data = gen_leps(client, node, rots, lep_cords)
-        isol_cords = gen_isolators(client, node, data)
+        lep_cords = gen_leps_cords()
+        #rots = gen_rots(lep_cords)
+        gen_leps(client, node, lep_cords)
+        isol_cords = gen_isolators(client, node, lep_cords)
         gen_wires(client, node, isol_cords)
 
 

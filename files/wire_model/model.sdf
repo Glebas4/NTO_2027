@@ -4,6 +4,13 @@
     <static>true</static>
     <link name="link">
       <visual name="visual">
+        <material>
+  <!-- Равномерный графитово-серый (~70-85 в оттенках серого OpenCV) -->
+          <ambient>0.28 0.28 0.28 1</ambient>
+          <diffuse>0.28 0.28 0.28 1</diffuse>
+          <specular>0.0 0.0 0.0 1</specular>
+        </material>
+
         <pose>0 0 0 1.5708 0 0</pose>
         <geometry>
           <mesh>

@@ -270,6 +270,9 @@ def lep_callback(msg: Image) -> None:
                 found_leps.append(point)
                 print(f'! lep found at x = {point[0]}; y = {point[1]} !')
 
+    else:
+        found_leps = sequence(found_leps)
+
     msg = String()
     data = ''
 
@@ -305,7 +308,7 @@ def main():
 
 #    drone.destroy_subscription(sub)
 
-    drone.navigate_wait(frame_id="map", x=0.0, y=0.0, z=3.5, speed=1.0, yaw=nan)
+    drone.navigate_wait(frame_id="map", x=0.0, y=0.0, z=3.5, speed=1.0, yaw=1.57)
     drone.land()
 
 

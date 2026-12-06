@@ -141,7 +141,7 @@ def follow_wire(img):
         try:
             drone.navigate_wait(frame_id='base_link', x=vy, y=vx, z=0.0, yaw=nan, speed=1.0)
         except NavigationAbortedError:
-            print('zalupa')
+            pass
         return True
 
     return False

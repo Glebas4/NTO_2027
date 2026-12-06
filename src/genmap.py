@@ -129,7 +129,7 @@ def spawn_sdf(length: float, x: float, y: float, z: float, yaw: float, i):
             <pose>0 0 0 0 0 0</pose>
             <geometry>
             <mesh>
-                <uri>model://wire/wire.glb</uri>
+                <uri>model://wire_model/wire.glb</uri>
                 <scale>{length} 1 1</scale>
             </mesh>
             </geometry>

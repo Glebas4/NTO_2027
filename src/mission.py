@@ -6,16 +6,18 @@ import math
 import time
 from sensor_msgs.msg import Image
 from cv_bridge import CvBridge
+from std_msgs.msg import String
+import json
 
 
 mark_z = 0.3
 #mark_z = 0.7
 #mark_z = 0.5
-min_area = 20
+min_area = 0
 
 
 drone = Clover2()
-time.sleep(1)
+time.sleep(5)
 
 
 info = drone.camera().get_camera_info().k
@@ -25,11 +27,11 @@ cx = info[2]
 cy = info[5]
 
 
-found_leps = [(1.0, 1.0)]
+found_leps = []
 nan = float('nan')
 
 bridge = CvBridge()
-
+pub = drone.create_publisher(String, '/insulators', 1)
 
 
 
@@ -74,7 +76,7 @@ def clear_mask(clean_mask):
         pts = np.column_stack((xs, ys)).astype(np.float32)
 
 
-        vx, vy, x0, y0 = cv.fitLine(pts, cv.DIST_L2, 0, 0.01, 0.01)
+        vx, vy, x0, y0 = cv.fitLine(pts, cv.DIST_L2, 0, 0.01, 0.01).flatten()
         vx, vy, x0, y0 = float(vx), float(vy), float(x0), float(y0)
 
 
@@ -157,8 +159,8 @@ def find_lep(img_bgr, cam_pitch=0.0) -> tuple:
     drone_pitch = t.pitch
     drone_yaw = t.yaw
 
-    crop_left = 0
-    crop_up = 0
+#    crop_left = 0
+#    crop_up = 0
 
     hsv = cv.cvtColor(img_bgr, cv.COLOR_BGR2HSV)
     lower_blue = np.array([110, 160, 240])
@@ -177,8 +179,8 @@ def find_lep(img_bgr, cam_pitch=0.0) -> tuple:
     if M["m00"] == 0:
         return (None, None)
 
-    u = (M["m10"] / M["m00"]) + crop_left
-    v = (M["m01"] / M["m00"]) + crop_up
+    u = (M["m10"] / M["m00"]) #+ crop_left
+    v = (M["m01"] / M["m00"]) #+ crop_up
 
     dz = drone_z - mark_z
     if dz <= 0.1:
@@ -225,49 +227,6 @@ def find_lep(img_bgr, cam_pitch=0.0) -> tuple:
 
 
 
-def calc_check_cords(leps_cords: list) -> tuple: #leps_cords: lep_3 -> lep_2 -> lep_1 тока такой порядок
-    #res = []
-
-    x3, y3 = leps_cords[0]
-    x2, y2 = leps_cords[1]
-    dx = abs(x3 - x2)
-    dy = abs(y3 - y2)
-
-    if dx != 0:
-        ang = math.atan(dy/dx)
-    else:
-        ang = 1.57
-
-    x_check = round(1.2 * math.cos(ang), 2)
-    y_check = round(1.2 * math.sin(ang), 2)
-
-    pnt1 = (round(x3-x_check, 2), round(y3-y_check, 2), round(ang, 2))
-    #print('lep_3 ', x_check, y_check, math.degrees(ang))
-    #res.append((round(x2-x_check, 2), round(y2-y_check, 2), round(ang, 2)))
-
-
-    x1, y1 = leps_cords[2]
-    dx = abs(x2 - x1)
-    dy = abs(y2 - y1)
-
-    if dx != 0:
-        ang = round(math.atan(dy/dx), 2)
-    else:
-        ang = 1.57
-
-    x_check = round(1.2 * math.cos(ang), 2)
-    y_check = round(1.2 * math.sin(ang), 2)
-
-    pnt2 = ((round(x2-x_check, 2), round(y2-y_check, 2), round(ang, 2)))
-    pnt3 = (round(x1+x_check, 2), round(y1+y_check, 2), round(ang+3.14, 2))
-
-    #print('lep_2 & lep_1', x_check, y_check, f'lep_2_yaw = {math.degrees(ang)}', f'lep_1_yaw = {math.degrees(ang-3.14)}')
-
-    return pnt1, pnt2, pnt3
-
-
-
-
 def sequence(leps_cords: list) -> list: #lep_3 -> lep_2 -> lep_1
     res = [None, None, None]
 
@@ -309,59 +268,17 @@ def lep_callback(msg: Image) -> None:
 
             if is_new:
                 found_leps.append(point)
-                print(f'!lep found at {point}')
+                print(f'! lep found at x = {point[0]}; y = {point[1]} !')
 
+    msg = String()
+    data = ''
 
+    for i, pnt in enumerate(found_leps, 1):
+        data += f'lep_{i}: x = {pnt[0]}, y = {pnt[1]} | '
 
+    msg.data = json.dumps(data)
+    pub.publish(msg)
 
-def find_isol_px(img_bgr, min_area=40):
-    hsv = cv.cvtColor(img_bgr, cv.COLOR_BGR2HSV)
-
-    color_ranges = {
-        "red": [
-            # Нижний ярко-красный изолятор (высокая насыщенность S > 150 и яркость V > 180)
-            (np.array([0, 140, 180]), np.array([180, 255, 255])),
-            (np.array([170, 140, 180]), np.array([180, 255, 255])),
-        ],
-        "brown": [
-            # Верхний приглушённый коричневый изолятор (умеренная насыщенность S: 50..145 и более низкая яркость V: 60..175)
-            (np.array([0, 40, 90]), np.array([15, 90, 150])),
-        ]
-    }
-
-    found_objects = []
-
-    for color_name, ranges in color_ranges.items():
-        color_mask = np.zeros(hsv.shape[:2], dtype=np.uint8)
-        for lower, upper in ranges:
-            color_mask = cv.bitwise_or(color_mask, cv.inRange(hsv, lower, upper))
-
-        color_mask = cv.morphologyEx(color_mask, cv.MORPH_OPEN, np.ones((3, 3), np.uint8))
-
-        contours, _ = cv.findContours(color_mask, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE)
-
-        for cnt in contours:
-            if cv.contourArea(cnt) < min_area:
-                continue
-
-            M = cv.moments(cnt)
-            if M["m00"] == 0:
-                continue
-
-            u = int(round(M["m10"] / M["m00"]))
-            v = int(round(M["m01"] / M["m00"]))
-            found_objects.append((color_name, u, v))
-
-
-    found_objects.sort(key=lambda item: item[1])
-    return found_objects[:4]
-
-
-
-
-def scan_isols():
-    img = drone.camera().get_image()
-    print(find_isol_px(img))
 
 
 
@@ -369,11 +286,15 @@ def scan_isols():
 def main():
     global drone, found_leps
 
+
     drone.arm()
     drone.navigate_wait(frame_id="base_link", x=0.0, y=0.0, z=3.5, speed=1.0, yaw=nan)
-    drone.navigate_wait(frame_id="map", x=1.0, y=1.0, z=3.5, speed=1.0, yaw=1.57)
 
     sub = drone.create_subscription(Image, '/main_camera/camera/image_raw', lep_callback, 1)
+
+    drone.navigate_wait(frame_id="map", x=1.0, y=1.0, z=3.5, speed=1.0, yaw=1.57)
+
+#    sub = drone.create_subscription(Image, '/main_camera/camera/image_raw', lep_callback, 1)
 
     while True:
         img = drone.camera().get_image()[:, 140:500]
@@ -382,35 +303,7 @@ def main():
             break
 
 
-    drone.destroy_subscription(sub)
-
-    found_leps = sequence(found_leps)
-    pnt1, pnt2, pnt3 = calc_check_cords(found_leps)
-
-    x1, y1, yaw1 = pnt1
-    x2, y2, yaw2 = pnt2
-    x3, y3, yaw3 = pnt3
-
-    drone.navigate_wait(frame_id="base_link", x=0.0, y=0.0, z=2.0, speed=1.0, yaw=nan)
-
-    drone.navigate_wait(frame_id="map", x=float(x1), y=float(y1), z=3.5, yaw=nan, speed=1.0)
-    drone.navigate_wait(frame_id="map", x=float(x1), y=float(y1), z=1.1, yaw=yaw1, speed=0.5)
-    print('Вот тут фоткаем жоска')
-    scan_isols()
-    drone.navigate_wait(frame_id="map", x=float(x1), y=float(y1), z=3.5, yaw=nan, speed=1.0)
-
-
-    drone.navigate_wait(frame_id="map", x=float(x2), y=float(y2), z=3.5, yaw=nan, speed=1.0)
-    drone.navigate_wait(frame_id="map", x=float(x2), y=float(y2), z=1.1, yaw=yaw2, speed=0.5)
-    print('Вот тут фоткаем жоска')
-    scan_isols()
-
-    drone.navigate_wait(frame_id="map", x=float(x3), y=float(y3), z=1.1, yaw=yaw3, speed=0.5)
-    print('Вот тут фоткаем жоска')
-    scan_isols()
-
-    drone.navigate_wait(frame_id="map", x=float(x2), y=float(y2), z=3.5, yaw=nan, speed=1.0)
-
+#    drone.destroy_subscription(sub)
 
     drone.navigate_wait(frame_id="map", x=0.0, y=0.0, z=3.5, speed=1.0, yaw=nan)
     drone.land()

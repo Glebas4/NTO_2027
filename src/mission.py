@@ -255,6 +255,7 @@ def sequence(leps_cords: list) -> list: #lep_3 -> lep_2 -> lep_1
 
 
 def lep_callback(msg: Image) -> None:
+    global found_leps
     img = bridge.imgmsg_to_cv2(msg, desired_encoding="bgr8") #[120:360, 200:440]
     if len(found_leps) < 3:
         point = find_lep(img)
@@ -293,7 +294,7 @@ def main():
     drone.arm()
     drone.navigate_wait(frame_id="base_link", x=0.0, y=0.0, z=3.5, speed=1.0, yaw=nan)
 
-    sub = drone.create_subscription(Image, '/main_camera/camera/image_raw', lep_callback, 1)
+    drone.create_subscription(Image, '/main_camera/camera/image_raw', lep_callback, 1)
 
     drone.navigate_wait(frame_id="map", x=1.0, y=1.0, z=3.5, speed=1.0, yaw=1.57)
 

@@ -29,6 +29,7 @@ cy = info[5]
 
 found_leps = []
 nan = float('nan')
+ordered = False
 
 bridge = CvBridge()
 pub = drone.create_publisher(String, '/insulators', 1)
@@ -255,7 +256,7 @@ def sequence(leps_cords: list) -> list: #lep_3 -> lep_2 -> lep_1
 
 
 def lep_callback(msg: Image) -> None:
-    global found_leps
+    global found_leps, ordered
     img = bridge.imgmsg_to_cv2(msg, desired_encoding="bgr8") #[120:360, 200:440]
     if len(found_leps) < 3:
         point = find_lep(img)
@@ -271,8 +272,9 @@ def lep_callback(msg: Image) -> None:
                 found_leps.append(point)
                 print(f'! lep found at x = {point[0]}; y = {point[1]} !')
 
-    else:
+    elif not ordered:
         found_leps = sequence(found_leps)
+        ordered = True
 
     msg = String()
     data = ''

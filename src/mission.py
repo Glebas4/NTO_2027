@@ -231,24 +231,27 @@ def find_lep(img_bgr, cam_pitch=0.0) -> tuple:
 def sequence(leps_cords: list) -> list: #lep_1 -> lep_2 -> lep_3
     res = [None, None, None]
 
-    #res[0] = leps_cords
+    a = leps_cords[0]
+    b = leps_cords[1]
+    c = leps_cords[2]
+
+    dist = {
+            get_dist(a, (1.0, 1.0)): a,
+            get_dist(b, (1.0, 1.0)): b,
+            get_dist(c, (1.0, 1.0)): c
+            }
 
 
-    start = leps_cords[0]
+    mini = min(dist.keys())
 
-    a = leps_cords[1]
-    b = leps_cords[2]
+    res[0] = dist[mini]
+    dist.pop(mini)
 
+    maxi = max(dist.keys())
+    res[2] = dist[maxi]
+    dist.pop(maxi)
 
-
-    if get_dist(a[:2], start[:2]) > get_dist(b[:2], start[:2]):
-        res[2] = a
-        res[1] = b
-    else:
-        res[2] = b
-        res[1] = a
-
-    res[0] = start
+    res[1] = dist[list(dist.keys())[0]]
 
     return res
 
@@ -275,7 +278,7 @@ def lep_callback(msg: Image) -> None:
                 found_leps.append(point)
                 print(f'! lep found at x = {point[0]}; y = {point[1]} !')
 
-    elif not ordered:
+    elif not ordered and len(found_leps) == 3:
         found_leps = sequence(found_leps)
         ordered = True
 
